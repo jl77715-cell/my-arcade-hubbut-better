@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scientific Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  body { background: #0f172a; color: #f8fafc; height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  
+  /* Calculator Disguise */
+  #calc-screen { width: 340px; background: #1e293b; padding: 20px; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); border: 1px solid #334155; }
+  #calc-display { width: 100%; height: 75px; background: #0f172a; border-radius: 12px; margin-bottom: 16px; padding: 12px 16px; text-align: right; font-size: 2.2rem; font-weight: 600; color: #38bdf8; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; border: 1px solid #334155; }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .calc-btn { height: 58px; border: none; border-radius: 12px; font-size: 1.25rem; font-weight: 600; cursor: pointer; background: #334155; color: #f8fafc; transition: transform 0.08s, background 0.15s; }
+  .calc-btn:hover { background: #475569; }
+  .calc-btn:active { transform: scale(0.95); }
+  .calc-btn.op { background: #0284c7; color: #fff; }
+  .calc-btn.op:hover { background: #0369a1; }
+  .calc-btn.eq { background: #10b981; color: #fff; }
+  .calc-btn.eq:hover { background: #059669; }
+  .calc-btn.clr { background: #ef4444; color: #fff; }
+  .calc-btn.clr:hover { background: #dc2626; }
+
+  /* Hub Interface */
+  #hub-screen { display: none; width: 100vw; height: 100vh; flex-direction: column; background: radial-gradient(circle at top, #1e293b, #090d16); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; background: rgba(15, 23, 42, 0.9); border-bottom: 1px solid #334155; }
+  .brand { font-size: 1.4rem; font-weight: 800; letter-spacing: 0.5px; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
+  .nav-actions { display: flex; gap: 12px; }
+  .btn-pill { padding: 8px 16px; border-radius: 999px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.9rem; transition: 0.15s; }
+  .btn-pill:hover { background: #334155; border-color: #38bdf8; }
+  .btn-panic { background: #dc2626; border-color: #ef4444; }
+  .btn-panic:hover { background: #b91c1c; }
+
+  /* Game Grid */
+  #menu-view { flex: 1; padding: 32px; overflow-y: auto; max-width: 1100px; margin: 0 auto; width: 100%; }
+  .grid-title { font-size: 1.2rem; color: #94a3b8; margin-bottom: 20px; }
+  .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .game-card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px; cursor: pointer; transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; display: flex; flex-direction: column; justify-content: space-between; }
+  .game-card:hover { transform: translateY(-4px); border-color: #38bdf8; box-shadow: 0 12px 24px rgba(2, 132, 199, 0.25); }
+  .game-icon { font-size: 2.2rem; margin-bottom: 12px; }
+  .game-name { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; color: #f8fafc; }
+  .game-desc { font-size: 0.85rem; color: #94a3b8; line-height: 1.4; }
+
+  /* Active Game Stage */
+  #stage-view { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 16px; position: relative; }
+  .stage-bar { width: 100%; max-width: 720px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .stage-info { font-size: 1.1rem; font-weight: 700; color: #38bdf8; }
+  .stage-controls { font-size: 0.85rem; color: #94a3b8; }
+  canvas { background: #090d16; border: 2px solid #334155; border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); max-width: 100%; }
+  #overlay-msg { position: absolute; background: rgba(15, 23, 42, 0.92); padding: 24px 36px; border-radius: 16px; border: 1px solid #38bdf8; text-align: center; display: none; }
+  #overlay-msg h2 { font-size: 1.6rem; margin-bottom: 8px; color: #38bdf8; }
+  #overlay-msg p { color: #cbd5e1; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<!-- CALCULATOR DISGUISE -->
+<div id="calc-screen">
+  <div id="calc-display">0</div>
+  <div class="calc-grid">
+    <button class="calc-btn clr" onclick="calcClear()">C</button>
+    <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+    <button class="calc-btn op" onclick="calcInput('*')">×</button>
+    <button class="calc-btn op" onclick="calcBack()">⌫</button>
+    <button class="calc-btn" onclick="calcInput('7')">7</button>
+    <button class="calc-btn" onclick="calcInput('8')">8</button>
+    <button class="calc-btn" onclick="calcInput('9')">9</button>
+    <button class="calc-btn op" onclick="calcInput('-')">−</button>
+    <button class="calc-btn" onclick="calcInput('4')">4</button>
+    <button class="calc-btn" onclick="calcInput('5')">5</button>
+    <button class="calc-btn" onclick="calcInput('6')">6</button>
+    <button class="calc-btn op" onclick="calcInput('+')">+</button>
+    <button class="calc-btn" onclick="calcInput('1')">1</button>
+    <button class="calc-btn" onclick="calcInput('2')">2</button>
+    <button class="calc-btn" onclick="calcInput('3')">3</button>
+    <button class="calc-btn eq" style="grid-row: span 2; height: 126px;" onclick="calcEval()">=</button>
+    <button class="calc-btn" style="grid-column: span 2;" onclick="calcInput('0')">0</button>
+    <button class="calc-btn" onclick="calcInput('.')">.</button>
+  </div>
+</div>
+
+<!-- ARCADE HUB -->
+<div id="hub-screen">
+  <header>
+    <div class="brand">🕹️ Arcade Vault <span style="font-size:0.8rem; color:#94a3b8; font-weight:500;">(ESC to Lock)</span></div>
+    <div class="nav-actions">
+      <a href="index.html" class="btn-pill">⚾ 3D Baseball Career</a>
+      <button class="btn-pill" id="back-menu-btn" style="display:none;" onclick="showMenu()">← All Games</button>
+      <button class="btn-pill btn-panic" onclick="lockCalc()">Lock (ESC)</button>
+    </div>
+  </header>
+
+  <div id="menu-view">
+    <div class="grid-title">Select a game to launch instantly:</div>
+    <div class="games-grid" id="games-grid"></div>
+  </div>
+
+  <div id="stage-view">
+    <div class="stage-bar">
+      <div class="stage-info" id="hud-score">Score: 0</div>
+      <div class="stage-controls" id="hud-controls">Controls</div>
+    </div>
+    <canvas id="game-canvas" width="640" height="440"></canvas>
+    <div id="overlay-msg">
+      <h2 id="ov-title">Game Over</h2>
+      <p id="ov-sub">Score: 0</p>
+      <button class="btn-pill" style="background:#0284c7; border-color:#38bdf8;" onclick="restartCurrent()">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- CALCULATOR LOGIC ---
+let calcExp = "";
+const disp = document.getElementById("calc-display");
+
+function calcInput(ch) {
+  if (calcExp === "Error") calcExp = "";
+  calcExp += ch;
+  disp.textContent = calcExp;
+  if (calcExp === "6741") {
+    setTimeout(() => {
+      calcClear();
+      unlockHub();
+    }, 150);
+  }
+}
+function calcClear() { calcExp = ""; disp.textContent = "0"; }
+function calcBack() { calcExp = calcExp.slice(0, -1); disp.textContent = calcExp || "0"; }
+function calcEval() {
+  try {
+    if (calcExp === "6741") { calcClear(); unlockHub(); return; }
+    let res = Function('"use strict";return (' + calcExp + ')')();
+    calcExp = String(Math.round(res * 100000) / 100000);
+    disp.textContent = calcExp;
+  } catch {
+    calcExp = "Error";
+    disp.textContent = "Error";
+  }
+}
+
+function unlockHub() {
+  document.getElementById("calc-screen").style.display = "none";
+  document.getElementById("hub-screen").style.display = "flex";
+  showMenu();
+}
+function lockCalc() {
+  stopLoop();
+  document.getElementById("hub-screen").style.display = "none";
+  document.getElementById("calc-screen").style.display = "block";
+  calcClear();
+}
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") lockCalc();
+});
+
+// --- ENGINE & GAME CATALOG ---
+const canvas = document.getElementById("game-canvas");
+const ctx = canvas.getContext("2d");
+let loopId = null;
+let currentGameId = null;
+let keys = {};
+
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code) && document.getElementById("stage-view").style.display === "flex") {
+    e.preventDefault();
+  }
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+function stopLoop() {
+  if (loopId) cancelAnimationFrame(loopId);
+  loopId = null;
+  document.getElementById("overlay-msg").style.display = "none";
+}
+
+function showOver(title, sub) {
+  stopLoop();
+  document.getElementById("ov-title").textContent = title;
+  document.getElementById("ov-sub").textContent = sub;
+  document.getElementById("overlay-msg").style.display = "block";
+}
+
+function showMenu() {
+  stopLoop();
+  document.getElementById("stage-view").style.display = "none";
+  document.getElementById("menu-view").style.display = "block";
+  document.getElementById("back-menu-btn").style.display = "none";
+}
+
+function launchGame(id) {
+  currentGameId = id;
+  document.getElementById("menu-view").style.display = "none";
+  document.getElementById("stage-view").style.display = "flex";
+  document.getElementById("back-menu-btn").style.display = "inline-block";
+  restartCurrent();
+}
+
+function restartCurrent() {
+  stopLoop();
+  const g = GAMES.find(x => x.id === currentGameId);
+  document.getElementById("hud-controls").textContent = g.controls;
+  g.init();
+}
+
+// --- 10 MINI-GAMES ---
+const GAMES = [
+  {
+    id: "snake", icon: "🐍", name: "Neon Snake", desc: "Eat glowing orbs and grow without hitting walls or yourself.", controls: "Arrow Keys / WASD",
+    init() {
+      let grid = 20, cols = 32, rows = 22;
+      let snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}], dir = {x:1,y:0}, nextDir = {x:1,y:0};
+      let food = {x:20,y:10}, score = 0, tick = 0;
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowUp"] || keys["KeyW"]) if (dir.y === 0) nextDir = {x:0,y:-1};
+        if (keys["ArrowDown"] || keys["KeyS"]) if (dir.y === 0) nextDir = {x:0,y:1};
+        if (keys["ArrowLeft"] || keys["KeyA"]) if (dir.x === 0) nextDir = {x:-1,y:0};
+        if (keys["ArrowRight"] || keys["KeyD"]) if (dir.x === 0) nextDir = {x:1,y:0};
+        if (++tick % 6 !== 0) return;
+        dir = nextDir;
+        let head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+        if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows || snake.some(s => s.x===head.x && s.y===head.y)) {
+          return showOver("Snake Crashed!", "Final Score: " + score);
+        }
+        snake.unshift(head);
+        if (head.x === food.x && head.y === food.y) {
+          score += 10;
+          document.getElementById("hud-score").textContent = "Score: " + score;
+          food = {x: Math.floor(Math.random()*cols), y: Math.floor(Math.random()*rows)};
+        } else snake.pop();
+
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        ctx.fillStyle = "#f43f5e"; ctx.fillRect(food.x*grid+2, food.y*grid+2, grid-4, grid-4);
+        snake.forEach((s, i) => {
+          ctx.fillStyle = i === 0 ? "#38bdf8" : "#10b981";
+          ctx.fillRect(s.x*grid+1, s.y*grid+1, grid-2, grid-2);
+        });
+      }
+      step();
+    }
+  },
+  {
+    id: "breakout", icon: "🧱", name: "Brick Breaker", desc: "Smash every neon brick with your paddle and plasma ball.", controls: "Left / Right Arrows",
+    init() {
+      let px = 270, pw = 100, bx = 320, by = 350, vx = 4, vy = -4, score = 0;
+      let bricks = [];
+      const colors = ["#ef4444","#f59e0b","#10b981","#38bdf8","#a855f7"];
+      for (let r=0; r<5; r++) for (let c=0; c<8; c++) bricks.push({x: 24 + c*75, y: 35 + r*26, w: 68, h: 18, alive: true, col: colors[r]});
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowLeft"] || keys["KeyA"]) px = Math.max(0, px - 7);
+        if (keys["ArrowRight"] || keys["KeyD"]) px = Math.min(640 - pw, px + 7);
+        bx += vx; by += vy;
+        if (bx < 8 || bx > 632) vx *= -1;
+        if (by < 8) vy *= -1;
+        if (by > 405 && by < 420 && bx > px && bx < px + pw) {
+          vy = -Math.abs(vy);
+          vx = ((bx - (px + pw/2)) / (pw/2)) * 5.5;
+        }
+        if (by > 440) return showOver("Ball Lost!", "Score: " + score);
+        let rem = 0;
+        bricks.forEach(b => {
+          if (!b.alive) return;
+          rem++;
+          if (bx > b.x && bx < b.x+b.w && by > b.y && by < b.y+b.h) {
+            b.alive = false; vy *= -1; score += 20;
+            document.getElementById("hud-score").textContent = "Score: " + score;
+          }
+        });
+        if (rem === 0) return showOver("Stage Cleared!", "Perfect Score: " + score);
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        bricks.forEach(b => { if(b.alive){ ctx.fillStyle = b.col; ctx.fillRect(b.x, b.y, b.w, b.h); }});
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(px, 412, pw, 12);
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI*2); ctx.fill();
+      }
+      step();
+    }
+  },
+  {
+    id: "flappy", icon: "🐦", name: "Cyber Flap", desc: "Thread the needle through glowing laser gates.", controls: "Space / Up Arrow",
+    init() {
+      let y = 200, vy = 0, pipes = [], frame = 0, score = 0, spaceLock = false;
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if ((keys["Space"] || keys["ArrowUp"] || keys["KeyW"])) {
+          if (!spaceLock) { vy = -6.8; spaceLock = true; }
+        } else spaceLock = false;
+        vy += 0.35; y += vy;
+        if (frame++ % 95 === 0) {
+          let gapY = 70 + Math.random() * 200;
+          pipes.push({x: 640, gapY, passed: false});
+        }
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        for (let p of pipes) {
+          p.x -= 3.2;
+          ctx.fillStyle = "#10b981";
+          ctx.fillRect(p.x, 0, 52, p.gapY);
+          ctx.fillRect(p.x, p.gapY + 125, 52, 440);
+          if (!p.passed && p.x + 52 < 120) {
+            p.passed = true; score++;
+            document.getElementById("hud-score").textContent = "Score: " + score;
+          }
+          if (134 > p.x && 106 < p.x + 52 && (y - 12 < p.gapY || y + 12 > p.gapY + 125)) {
+            return showOver("Crashed!", "Gates Passed: " + score);
+          }
+        }
+        pipes = pipes.filter(p => p.x > -60);
+        if (y < 0 || y > 440) return showOver("Out of Bounds!", "Gates Passed: " + score);
+        ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(120, y, 14, 0, Math.PI*2); ctx.fill();
+      }
+      step();
+    }
+  },
+  {
+    id: "shooter", icon: "🚀", name: "Star Defender", desc: "Blast incoming alien waves before they breach your sector.", controls: "Left/Right + Space",
+    init() {
+      let sx = 300, bullets = [], enemies = [], score = 0, frame = 0, cool = 0;
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowLeft"] || keys["KeyA"]) sx = Math.max(20, sx - 6);
+        if (keys["ArrowRight"] || keys["KeyD"]) sx = Math.min(620, sx + 6);
+        if (cool > 0) cool--;
+        if (keys["Space"] && cool === 0) { bullets.push({x: sx, y: 395}); cool = 12; }
+        if (frame++ % 45 === 0) enemies.push({x: 30 + Math.random()*580, y: -20, sp: 1.8 + Math.random()*1.5});
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        bullets.forEach(b => b.y -= 8);
+        bullets = bullets.filter(b => b.y > -10);
+        for (let e of enemies) {
+          e.y += e.sp;
+          if (e.y > 425) return showOver("Sector Breached!", "Score: " + score);
+          bullets.forEach(b => {
+            if (Math.abs(b.x - e.x) < 20 && Math.abs(b.y - e.y) < 20) {
+              e.dead = true; b.y = -100; score += 25;
+              document.getElementById("hud-score").textContent = "Score: " + score;
+            }
+          });
+        }
+        enemies = enemies.filter(e => !e.dead);
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath(); ctx.moveTo(sx, 395); ctx.lineTo(sx-18, 425); ctx.lineTo(sx+18, 425); ctx.fill();
+        ctx.fillStyle = "#facc15"; bullets.forEach(b => ctx.fillRect(b.x-2, b.y, 4, 12));
+        ctx.fillStyle = "#f43f5e"; enemies.forEach(e => ctx.fillRect(e.x-15, e.y-15, 30, 24));
+      }
+      step();
+    }
+  },
+  {
+    id: "pong", icon: "🏓", name: "Hyper Pong", desc: "First to 7 points against an adaptive AI rival.", controls: "Up / Down Arrows",
+    init() {
+      let py = 180, ay = 180, bx = 320, by = 220, vx = 4.5, vy = 3, ps = 0, as = 0;
+      document.getElementById("hud-score").textContent = "You 0 — 0 AI";
+      function resetBall(dir) { bx = 320; by = 220; vx = 4.5 * dir; vy = (Math.random()-0.5)*6; }
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowUp"] || keys["KeyW"]) py = Math.max(0, py - 6.5);
+        if (keys["ArrowDown"] || keys["KeyS"]) py = Math.min(360, py + 6.5);
+        if (ay + 40 < by - 10) ay = Math.min(360, ay + 4.3);
+        if (ay + 40 > by + 10) ay = Math.max(0, ay - 4.3);
+        bx += vx; by += vy;
+        if (by < 8 || by > 432) vy *= -1;
+        if (bx < 28 && bx > 14 && by > py && by < py + 80) { vx = Math.abs(vx)*1.04; vy += (by-(py+40))*0.08; }
+        if (bx > 612 && bx < 626 && by > ay && by < ay + 80) { vx = -Math.abs(vx)*1.04; vy += (by-(ay+40))*0.08; }
+        if (bx < 0) { as++; document.getElementById("hud-score").textContent = `You ${ps} — ${as} AI`; if(as>=7) return showOver("AI Wins!", `${ps} - ${as}`); resetBall(1); }
+        if (bx > 640) { ps++; document.getElementById("hud-score").textContent = `You ${ps} — ${as} AI`; if(ps>=7) return showOver("You Win!", `${ps} - ${as}`); resetBall(-1); }
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        ctx.fillStyle = "#334155"; ctx.fillRect(319, 0, 2, 440);
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(16, py, 12, 80);
+        ctx.fillStyle = "#f43f5e"; ctx.fillRect(612, ay, 12, 80);
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2); ctx.fill();
+      }
+      step();
+    }
+  },
+  {
+    id: "obby", icon: "🏃", name: "Neon Obby Runner", desc: "Leap across moving platforms and dodge lava pits.", controls: "Space / Up to Jump",
+    init() {
+      let py = 300, vy = 0, grounded = false, score = 0, frame = 0;
+      let plats = [{x:0, y:360, w:640, lava:false}];
+      document.getElementById("hud-score").textContent = "Distance: 0m";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if ((keys["Space"] || keys["ArrowUp"] || keys["KeyW"]) && grounded) { vy = -11.5; grounded = false; }
+        vy += 0.55; py += vy;
+        if (frame++ % 55 === 0) {
+          let w = 110 + Math.random()*90;
+          let y = 240 + Math.random()*130;
+          plats.push({x: 650, y, w, lava: false});
+        }
+        grounded = false;
+        plats.forEach(p => {
+          p.x -= 5.2;
+          if (110 > p.x && 90 < p.x + p.w && py + 28 >= p.y && py + 28 <= p.y + 18 && vy >= 0) {
+            py = p.y - 28; vy = 0; grounded = true;
+          }
+        });
+        plats = plats.filter(p => p.x + p.w > -20);
+        if (py > 440) return showOver("Fell into the Void!", "Distance: " + Math.floor(score) + "m");
+        score += 0.15;
+        document.getElementById("hud-score").textContent = "Distance: " + Math.floor(score) + "m";
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        ctx.fillStyle = "#ef4444"; ctx.fillRect(0, 428, 640, 12);
+        plats.forEach(p => { ctx.fillStyle = "#10b981"; ctx.fillRect(p.x, p.y, p.w, 14); });
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(90, py, 22, 28);
+      }
+      step();
+    }
+  },
+  {
+    id: "hoops", icon: "🏀", name: "Arcade Hoops", desc: "Time your shot power and drain consecutive buckets.", controls: "Hold & Release Space",
+    init() {
+      let power = 0, charging = false, ball = {x:110, y:330, vx:0, vy:0, active:false}, hoopX = 510, score = 0, streak = 0;
+      document.getElementById("hud-score").textContent = "Score: 0 | Streak: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (!ball.active) {
+          if (keys["Space"]) { charging = true; power = Math.min(100, power + 1.8); }
+          else if (charging) {
+            charging = false; ball.active = true;
+            ball.vx = 4.5 + (power/100)*6.5;
+            ball.vy = -7.5 - (power/100)*7.5;
+            power = 0;
+          }
+        } else {
+          ball.vy += 0.36; ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x > hoopX - 18 && ball.x < hoopX + 18 && Math.abs(ball.y - 170) < 12 && ball.vy > 0) {
+            streak++; score += 2 + streak;
+            hoopX = 400 + Math.random()*160;
+            ball = {x:110, y:330, vx:0, vy:0, active:false};
+            document.getElementById("hud-score").textContent = `Score: ${score} | Streak: ${streak}`;
+          } else if (ball.y > 440 || ball.x > 640) {
+            streak = 0;
+            ball = {x:110, y:330, vx:0, vy:0, active:false};
+            document.getElementById("hud-score").textContent = `Score: ${score} | Streak: 0`;
+          }
+        }
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        ctx.fillStyle = "#334155"; ctx.fillRect(hoopX+22, 110, 8, 90);
+        ctx.strokeStyle = "#f97316"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(hoopX-22, 170); ctx.lineTo(hoopX+22, 170); ctx.stroke();
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(40, 380, 140, 14);
+        ctx.fillStyle = "#10b981"; ctx.fillRect(40, 380, 140*(power/100), 14);
+        ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(ball.x, ball.y, 13, 0, Math.PI*2); ctx.fill();
+      }
+      step();
+    }
+  },
+  {
+    id: "dodger", icon: "☄️", name: "Meteor Dodge", desc: "Survive an intensifying asteroid storm as long as possible.", controls: "Left / Right Arrows",
+    init() {
+      let px = 320, rocks = [], score = 0, frame = 0;
+      document.getElementById("hud-score").textContent = "Time: 0.0s";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowLeft"] || keys["KeyA"]) px = Math.max(16, px - 6.5);
+        if (keys["ArrowRight"] || keys["KeyD"]) px = Math.min(624, px + 6.5);
+        if (frame++ % 14 === 0) rocks.push({x: Math.random()*620+10, y: -20, r: 10+Math.random()*14, sp: 3.5+Math.random()*3.5});
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        for (let r of rocks) {
+          r.y += r.sp;
+          ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.fill();
+          if (Math.hypot(r.x - px, r.y - 405) < r.r + 13) {
+            return showOver("Hit by Meteor!", "Survived: " + (score/60).toFixed(1) + "s");
+          }
+        }
+        rocks = rocks.filter(r => r.y < 470);
+        score++;
+        document.getElementById("hud-score").textContent = "Time: " + (score/60).toFixed(1) + "s";
+        ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(px, 405, 14, 0, Math.PI*2); ctx.fill();
+      }
+      step();
+    }
+  },
+  {
+    id: "catcher", icon: "💎", name: "Gem Catcher", desc: "Catch falling diamonds and avoid red bombs.", controls: "Left / Right Arrows",
+    init() {
+      let px = 280, items = [], score = 0, frame = 0;
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if (keys["ArrowLeft"] || keys["KeyA"]) px = Math.max(0, px - 7.5);
+        if (keys["ArrowRight"] || keys["KeyD"]) px = Math.min(560, px + 7.5);
+        if (frame++ % 28 === 0) items.push({x: 20+Math.random()*600, y: -15, bomb: Math.random() < 0.28, sp: 3.5+Math.random()*2.5});
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        for (let it of items) {
+          it.y += it.sp;
+          ctx.fillStyle = it.bomb ? "#ef4444" : "#38bdf8";
+          ctx.beginPath(); ctx.arc(it.x, it.y, 11, 0, Math.PI*2); ctx.fill();
+          if (it.y > 395 && it.y < 425 && it.x > px && it.x < px + 80) {
+            if (it.bomb) return showOver("Bomb Caught!", "Score: " + score);
+            it.caught = true; score += 15;
+            document.getElementById("hud-score").textContent = "Score: " + score;
+          }
+        }
+        items = items.filter(it => !it.caught && it.y < 460);
+        ctx.fillStyle = "#10b981"; ctx.fillRect(px, 405, 80, 16);
+      }
+      step();
+    }
+  },
+  {
+    id: "racer", icon: "🏎️", name: "Turbo Highway", desc: "Weave through 4 lanes of high-speed traffic.", controls: "Left / Right Arrows",
+    init() {
+      let lane = 1, cars = [], score = 0, frame = 0, lock = false;
+      const laneX = [175, 255, 335, 415];
+      document.getElementById("hud-score").textContent = "Score: 0";
+      function step() {
+        loopId = requestAnimationFrame(step);
+        if ((keys["ArrowLeft"] || keys["KeyA"]) && !lock) { lane = Math.max(0, lane-1); lock = true; }
+        else if ((keys["ArrowRight"] || keys["KeyD"]) && !lock) { lane = Math.min(3, lane+1); lock = true; }
+        else if (!keys["ArrowLeft"] && !keys["KeyA"] && !keys["ArrowRight"] && !keys["KeyD"]) lock = false;
+
+        if (frame++ % 32 === 0) cars.push({lane: Math.floor(Math.random()*4), y: -60, sp: 5.5 + Math.min(4, score/200)});
+        ctx.fillStyle = "#090d16"; ctx.fillRect(0,0,640,440);
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(150, 0, 340, 440);
+        ctx.strokeStyle = "#475569"; ctx.setLineDash([20, 20]);
+        [235, 315, 395].forEach(lx => { ctx.beginPath(); ctx.moveTo(lx,0); ctx.lineTo(lx,440); ctx.stroke(); });
+        ctx.setLineDash([]);
+
+        for (let c of cars) {
+          c.y += c.sp;
+          ctx.fillStyle = "#ef4444"; ctx.fillRect(laneX[c.lane], c.y, 44, 70);
+          if (c.lane === lane && c.y + 70 > 340 && c.y < 410) return showOver("Crash!", "Score: " + Math.floor(score));
+        }
+        cars = cars.filter(c => c.y < 480);
+        score += 0.5;
+        document.getElementById("hud-score").textContent = "Score: " + Math.floor(score);
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(laneX[lane], 340, 44, 70);
+      }
+      step();
+    }
+  }
+];
+
+// Populate Menu
+const gridEl = document.getElementById("games-grid");
+GAMES.forEach(g => {
+  const card = document.createElement("div");
+  card.className = "game-card";
+  card.innerHTML = `<div><div class="game-icon">${g.icon}</div><div class="game-name">${g.name}</div><div class="game-desc">${g.desc}</div></div>`;
+  card.onclick = () => launchGame(g.id);
+  gridEl.appendChild(card);
+});
+</script>
+</body>
+</html>
